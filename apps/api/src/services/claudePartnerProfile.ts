@@ -121,7 +121,7 @@ export async function generateSafePartnerProfileDraft(
   websiteUrl: string,
   existingProfile: PartnerProfileContent,
   runner: ClaudeRunner = defaultClaudeRunner,
-  timeoutMs = 30_000,
+  timeoutMs = 0, // 0 = geen tijdslimiet
 ): Promise<PartnerProfileContent> {
   const raw = await runner(
     makeSafePartnerProfileDraftPrompt(companyName, websiteUrl, existingProfile),
@@ -185,7 +185,7 @@ export async function generateSafePartnerProfileDraft(
 export async function generatePartnerProfile(
   pages: Array<{ url: string; title: string; text: string }>,
   runner: ClaudeRunner = defaultClaudeRunner,
-  timeoutMs = 30_000,
+  timeoutMs = 0, // 0 = geen tijdslimiet
 ): Promise<PartnerProfileContent> {
   const raw = await runner(makePartnerProfilePrompt(pages), timeoutMs);
   let decoded: unknown;

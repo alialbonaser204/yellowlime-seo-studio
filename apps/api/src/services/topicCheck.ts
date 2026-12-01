@@ -53,7 +53,7 @@ export interface TopicCheckDeps {
 /** A Search Console page counts as covering the topic from this many impressions. */
 const SEARCH_CONSOLE_MIN_IMPRESSIONS = 20;
 
-const CLAUDE_TIMEOUT_MS = 90_000;
+const CLAUDE_TIMEOUT_MS = 0; // 0 = geen tijdslimiet
 
 function hostOf(url: string): string {
   try {

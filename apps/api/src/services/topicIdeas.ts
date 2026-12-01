@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, partnerProfilesTable, partnersTable } from "@yellowlime/db";
 import { logger } from "../lib/logger";
-import { defaultClaudeTextRunner, type ClaudeTextRunner } from "./claudeRunner";
+import { defaultClaudeTextRunner, NO_TIME_LIMIT, type ClaudeTextRunner } from "./claudeRunner";
 import { searchConsoleQueryData, type QueryPageRow } from "./searchConsole";
 import { findDecliningPages, topicQueryRegex } from "./searchConsoleData";
 import { keywordMetrics, questionKeywords, relatedKeywords, safeSemrushError, type SemrushKeyword, type SemrushTransport } from "./semrush";
@@ -300,7 +300,7 @@ export async function topicIdeas(partnerId: number, input: TopicIdeasInput, deps
       direction: input.direction ?? null,
       count: IDEA_COUNT,
     }),
-    180_000,
+    NO_TIME_LIMIT, // quality over speed: wait as long as Claude needs
   );
   let ideas: TopicIdea[];
   try {

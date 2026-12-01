@@ -135,7 +135,7 @@ export async function claudeWithImages(prompt: string, imagesJpegBase64: string[
         ],
       }],
     },
-    { timeout: 180_000 },
+    { timeout: SDK_MAX_WAIT_MS },
   );
   const block = result.content.find((b) => b.type === "text");
   return block && block.type === "text" ? block.text.trim() : "";
