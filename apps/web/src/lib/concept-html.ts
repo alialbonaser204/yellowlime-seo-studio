@@ -67,8 +67,11 @@ export function buildConceptHtml(d: ConceptData): string {
   const col = (v: string | null | undefined, fb: string) => (v && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v) ? v : fb);
   const len = (v: string | null | undefined, fb: string) => (v && /^\d+(\.\d+)?(px|rem|em)$/.test(v) ? v : fb);
   const accent = col(g?.accentColor ?? s?.primaryColor, '#222222');
-  const headingFont = g?.headingFont ?? s?.headingFont ?? null;
-  const bodyFont = g?.bodyFont ?? s?.bodyFont ?? null;
+  // A measured font is often a whole stack ("Charlie Display, Helvetica Neue, Arial");
+  // only the first name is the partner's own font.
+  const firstFamily = (f: string | null | undefined) => (f ? f.split(',')[0].replace(/['"]/g, '').trim() || null : null);
+  const headingFont = firstFamily(g?.headingFont ?? s?.headingFont);
+  const bodyFont = firstFamily(g?.bodyFont ?? s?.bodyFont);
   const fam = (f: string | null | undefined) => (f ? `'${f.replace(/['"\\<>]/g, '')}', ` : '');
   const families = [...new Set([headingFont, bodyFont].filter((f): f is string => !!f))];
   const fontLinks = [

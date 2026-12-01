@@ -183,16 +183,22 @@ function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/** Company forms in a keyword ("... b.v.", "int. ..."): a search for one specific (other) company. */
+const COMPANY_FORM = /(^|\s)(b\.?\s?v\.?|n\.?\s?v\.?|v\.?o\.?f\.?|gmbh|ltd|int\.|holding)(\s|$)/i;
+export function isCompanyKeyword(keyword: string): boolean {
+  return COMPANY_FORM.test(keyword.trim());
+}
+
 function suppliedKeywords(research: Record<string, unknown>): string[] {
   const values = research.secondaryKeywords;
   if (!Array.isArray(values)) return [];
-  return values.flatMap((item) => {
+  return values.flatMap((item): string[] => {
     if (typeof item === "string") return [item];
     if (item && typeof item === "object" && typeof (item as { keyword?: unknown }).keyword === "string") {
       return [(item as { keyword: string }).keyword];
     }
     return [];
-  });
+  }).filter((keyword) => !isCompanyKeyword(keyword));
 }
 
 function suppliedQuestions(research: Record<string, unknown>): string[] {
@@ -253,6 +259,8 @@ export function makeArticleGenerationPrompt(input: ArticleGenerationInput): stri
     "Vermijd standaardzinnen die als AI-tekst klinken, zoals 'in de wereld van', 'in de huidige digitale wereld', 'het is belangrijk om te weten', 'laten we eens kijken', 'duiken in', 'speelt een cruciale rol', 'het is geen geheim dat', 'naadloos', 'baanbrekend', 'gamechanger' en 'niet alleen … maar ook'.",
     "meta_title is 50 tot 60 tekens en bevat het hoofdzoekwoord. meta_description is 140 tot 160 tekens en geeft zelf al het antwoord in plaats van alleen nieuwsgierig te maken.",
     "Gebruik het hoofdzoekwoord natuurlijk, relevante secundaire zoekwoorden zonder keyword stuffing, en gebruik de vragen van zoekers als H2/H3-kop of in de tekst wanneer dat nuttig is.",
+    "Secundaire zoekwoorden en vragen zijn OPTIONEEL. Gebruik er alleen een als hij past bij de lezer van dít artikel en zijn zoekintentie. Sla over: zoekwoorden met de naam van een ander bedrijf (bijv. 'transportbedrijf jansen b.v.'), en zoekwoorden met een andere intentie (bijv. 'zelf een bedrijf starten', 'grootste bedrijf van Nederland', vacatures). Maak nooit een sectie alleen om een zoekwoord te kunnen gebruiken.",
+    "Noem nooit concurrenten of andere bedrijven bij naam. Alleen de partner zelf en merken/producten die in het partnerprofiel staan (bijv. merken die de partner verkoopt) mogen genoemd worden.",
     "Geen herhaling: leg elk feit (prijs, garantie, locaties, levering) één keer uit, op de plek waar het hoort. Alleen een samenvattingsblok (als dat er mag zijn) mag samenvatten. Een FAQ-antwoord herhaalt een sectie niet, maar verwijst kort of voegt iets toe.",
     "Zoekwoorden alleen in natuurlijk, correct Nederlands. Schrijf nooit omgedraaide of losse zoekwoordvarianten letterlijk uit (dus 'een Gazelle e-bike voor heren', niet 'e bike gazelle heren'). Liever een variant overslaan dan een rare zin.",
     "Gebruik geen verzonnen personen, voorbeelden of anekdotes ('Toen Sarah…'). Concreet maken doe je met echte details uit het profiel.",
@@ -348,6 +356,7 @@ export function makeEditorPrompt(articleJson: string, input: ArticleGenerationIn
     "4. AI-taal: schrap vage openers, holle overgangen ('Daarnaast', 'Bovendien', 'Kortom'), opvulzinnen en alles wat zo in elk ander artikel kan staan.",
     "5. Toon: het moet klinken als de partner zelf. Volg de schrijfregels van de partner hieronder en de voorbeeldtekst.",
     "6. Feiten: voeg geen nieuwe feiten, cijfers, personen of links toe. Laat bestaande interne links staan.",
+    "7. Andere bedrijven: schrap elke vermelding van concurrenten of andere bedrijfsnamen die niet in het partnerprofiel staan. Schrap of herschrijf ook secties die er alleen staan om een zoekwoord te gebruiken en niet passen bij de lezer (bijv. 'zelf een bedrijf starten' in een artikel voor klanten).",
     input.partnerHabits?.summary.used ? "Laat het samenvattingsblok staan." : "Deze partner gebruikt nooit een samenvattingsblok: staat er toch een blok als 'In het kort' of 'Samenvatting', schrap het dan helemaal.",
     input.partnerHabits?.faq.used ? "Laat het vragenblok staan." : "Deze partner gebruikt nooit een vragenblok: staat er toch een kop als 'Veelgestelde vragen' of 'FAQ', verwerk de belangrijkste vragen dan in de secties en schrap het blok.",
     input.partnerHabits?.closing.used ? "" : "Deze partner gebruikt geen afsluitende kop: schrap een kop als 'Conclusie' of 'Tot slot' en laat hooguit 2 of 3 zinnen met een volgende stap over.",

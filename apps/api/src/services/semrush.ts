@@ -443,6 +443,8 @@ export function isFragment(keyword: string): boolean {
   const words = keyword.toLocaleLowerCase("nl-NL").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   if (words.length === 1 && words[0].length < 3) return true;
+  // A search for one specific company ("transportbedrijf jansen b.v.").
+  if (/(^|\s)(b\.?\s?v\.?|n\.?\s?v\.?|v\.?o\.?f\.?|gmbh|ltd|int\.|holding)(\s|$)/i.test(keyword.trim())) return true;
   return EDGE_WORDS.has(words[0]) || EDGE_WORDS.has(words[words.length - 1]);
 }
 

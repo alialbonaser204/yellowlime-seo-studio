@@ -138,3 +138,13 @@ test("Semrush MCP 'no_data' counts as nothing found, not as an error", async () 
   assert.equal(await res.text(), "ERROR 50 :: NOTHING FOUND");
   assert.equal(res.status, 200);
 });
+
+test("rejects broken fragments and searches for one specific company as keyword", async () => {
+  const { isFragment } = await import("./semrush");
+  assert.equal(isFragment("hvac and"), true);
+  assert.equal(isFragment("kosten van"), true);
+  assert.equal(isFragment("transportbedrijf boogaard b.v."), true);
+  assert.equal(isFragment("int. transportbedrijf vonk en co bv"), true);
+  assert.equal(isFragment("hvac installatie kosten"), false);
+  assert.equal(isFragment("transportbedrijf bouwlogistiek"), false);
+});
