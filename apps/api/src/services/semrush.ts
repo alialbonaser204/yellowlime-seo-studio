@@ -436,18 +436,30 @@ function researchTokens(value: string): Set<string> {
   );
 }
 
+const EDGE_WORDS = new Set(["and", "or", "the", "a", "an", "for", "of", "to", "in", "on", "with", "de", "het", "een", "en", "of", "van", "voor", "met", "op", "in", "te", "naar", "bij", "om", "als", "is", "zijn"]);
+
+/** True for a keyword that starts or ends with a loose joining word, or is one word of 1–2 letters. */
+export function isFragment(keyword: string): boolean {
+  const words = keyword.toLocaleLowerCase("nl-NL").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  if (words.length === 1 && words[0].length < 3) return true;
+  return EDGE_WORDS.has(words[0]) || EDGE_WORDS.has(words[words.length - 1]);
+}
+
 export function selectMainKeyword(
   originalSubject: string,
   contentGoal: string,
   overview: SemrushKeyword[],
   broadCandidates: SemrushKeyword[],
 ): { selected: SemrushKeyword; message: string | null } {
-  const direct = overview.find((candidate) => (candidate.searchVolume ?? 0) > 0);
+  const direct = overview.find((candidate) => (candidate.searchVolume ?? 0) > 0 && !isFragment(candidate.keyword));
   if (direct) return { selected: direct, message: null };
 
   const targetTokens = researchTokens(`${originalSubject} ${contentGoal}`);
   const ranked = broadCandidates
     .filter((candidate) => (candidate.searchVolume ?? 0) > 0 && candidate.keyword.trim() !== "")
+    // Broken fragments such as "hvac and" or "kosten van" are no keywords.
+    .filter((candidate) => !isFragment(candidate.keyword))
     .map((candidate) => {
       const overlap = [...researchTokens(candidate.keyword)].filter((token) => targetTokens.has(token)).length;
       return { candidate, overlap };
@@ -517,7 +529,7 @@ export async function runSemrushResearch(
     keywordDifficulty: selected.keywordDifficulty,
     searchIntent: selected.searchIntent,
     trend: selected.trend,
-    secondaryKeywords: broad.filter((candidate) => candidate.keyword !== selected.keyword),
+    secondaryKeywords: broad.filter((candidate) => candidate.keyword !== selected.keyword && !isFragment(candidate.keyword)),
     relevantQuestions: questions,
     organicCompetitors: organic,
     message,

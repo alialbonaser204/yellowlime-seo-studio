@@ -9,13 +9,14 @@ import type { ProgressStep } from './progress-panel';
  */
 
 const STAGES: { stage: string; label: string; at: number; expectedMs: number }[] = [
-  { stage: 'serp', label: 'Top 5 in Google bekijken', at: 0, expectedMs: 40_000 },
+  { stage: 'starten', label: 'Starten: gegevens klaarzetten', at: 0, expectedMs: 10_000 },
+  { stage: 'serp', label: 'Top 5 in Google bekijken (max. 45 sec)', at: 4, expectedMs: 40_000 },
   { stage: 'opzet', label: 'Opzet bepalen', at: 12, expectedMs: 90_000 },
   { stage: 'search_console', label: 'Search Console-gegevens ophalen', at: 25, expectedMs: 20_000 },
   { stage: 'schrijven', label: 'Artikel schrijven', at: 30, expectedMs: 300_000 },
   { stage: 'eindredactie', label: 'Eindredactie: de AI leest zijn tekst na en verbetert hem', at: 70, expectedMs: 300_000 },
 ];
-const ORDER: Record<string, number> = { starten: 0, serp: 0, opzet: 1, search_console: 2, schrijven: 3, herstel: 3, eindredactie: 4 };
+const ORDER: Record<string, number> = { starten: 0, serp: 1, opzet: 2, search_console: 3, schrijven: 4, herstel: 4, eindredactie: 5 };
 
 export const WRITING_STEPS: ProgressStep[] = STAGES.map(({ label, at }) => ({ label, at }));
 

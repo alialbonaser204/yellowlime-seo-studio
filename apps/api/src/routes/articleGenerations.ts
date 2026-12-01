@@ -45,6 +45,8 @@ const router: IRouter = Router();
 const HEARTBEAT_MS = 30_000;
 /** Without a sign of life for this long, the writing has stopped. */
 const STALE_AFTER_MS = 4 * 60_000;
+/** Longest wait for reading the top 5 pages in Google. */
+const SERP_MAX_MS = 45_000;
 
 /**
  * Real progress of an article being written: the current step and how long
@@ -354,7 +356,12 @@ function queueArticleGeneration(
         // writes with it. If that fails, writing continues without an outline.
         try {
           await setStage("serp");
-          const serp = await analyseSerp(autoOutlineFrom).catch(() => null);
+          // Reading 5 websites is outside work, not AI: after 45 seconds the
+          // agent continues with what it has (or without), instead of hanging.
+          const serp = await Promise.race([
+            analyseSerp(autoOutlineFrom).catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), SERP_MAX_MS)),
+          ]);
           await setStage("opzet");
           const outline = await generateOutline({
             partnerName: input.partnerName,
