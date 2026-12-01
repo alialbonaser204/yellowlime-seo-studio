@@ -85,6 +85,8 @@ export const articleGenerationsTable = pgTable(
       .notNull()
       .defaultNow(),
     failureMessage: text("failure_message"),
+    /** While writing: the step the agent is on (serp, opzet, schrijven, eindredactie, ...). updated_at doubles as heartbeat. */
+    progressStage: text("progress_stage"),
     /** The outline a Yellowlimer approved before writing (null when written without one). */
     outline: jsonb("outline").$type<Record<string, unknown> | null>(),
     /** The concept page (design + photos), made automatically after writing. */

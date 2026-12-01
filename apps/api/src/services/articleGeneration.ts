@@ -479,6 +479,8 @@ export async function generateArticle(
   input: ArticleGenerationInput,
   runner: ClaudeTextRunner = defaultClaudeTextRunner,
   timeoutMs = ARTICLE_GENERATION_TIMEOUT_MS,
+  /** Called when a new step starts (for the progress shown to the Yellowlimer). */
+  onStage: (stage: "schrijven" | "eindredactie" | "herstel") => unknown = () => undefined,
 ): Promise<GeneratedArticleContent> {
   const research = cloneSnapshot(input.semrushResearch);
   const primaryKeyword = nonEmptyString(research.selectedMainKeyword)
@@ -492,6 +494,7 @@ export async function generateArticle(
     approvedPartnerProfile: cloneSnapshot(input.approvedPartnerProfile),
     semrushResearch: research,
   });
+  await onStage("schrijven");
   let raw = await runner(prompt, timeoutMs);
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -505,6 +508,7 @@ export async function generateArticle(
       const draft = parseArticleResponse(decoded, primaryKeyword, allowedKeywords, allowedQuestions);
       // Editor pass: if it fails or returns something unusable, keep the draft.
       try {
+        await onStage("eindredactie");
         const edited = await runner(makeEditorPrompt(extractJson(raw), input), timeoutMs);
         return parseArticleResponse(JSON.parse(extractJson(edited)), primaryKeyword, allowedKeywords, allowedQuestions);
       } catch {
@@ -513,6 +517,7 @@ export async function generateArticle(
     } catch (error) {
       lastError = error;
       if (attempt === 1) break;
+      await onStage("herstel");
       raw = await runner(repairPrompt(raw), timeoutMs);
     }
   }

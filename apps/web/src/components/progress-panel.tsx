@@ -30,7 +30,7 @@ export interface ProgressStep {
   at: number;
 }
 
-export function ProgressPanel({ title, subtitle, steps, pct, done = false, testId, onCancel }: {
+export function ProgressPanel({ title, subtitle, steps, pct, done = false, testId, onCancel, note, warning, action }: {
   title: string;
   subtitle?: string;
   steps: ProgressStep[];
@@ -39,6 +39,12 @@ export function ProgressPanel({ title, subtitle, steps, pct, done = false, testI
   testId?: string;
   /** Shows an "Afbreken" button that stops waiting for this task. */
   onCancel?: () => void;
+  /** An extra line under the steps (e.g. "the agent is still working"). */
+  note?: string;
+  /** Like note, but shown as a problem. */
+  warning?: string;
+  /** A button under the note, e.g. "Opnieuw beginnen". */
+  action?: { label: string; onClick: () => void };
 }) {
   const shown = done ? 100 : Math.min(99, Math.max(0, Math.round(pct)));
   const current = steps.reduce((idx, step, i) => (shown >= step.at ? i : idx), 0);
@@ -56,6 +62,9 @@ export function ProgressPanel({ title, subtitle, steps, pct, done = false, testI
           return <li key={step.label} className={`is-${state}`}><span className="progress-panel-dot" aria-hidden="true">{state === 'done' ? '✓' : state === 'now' ? '•' : ''}</span>{step.label}</li>;
         })}
       </ol>
+      {note && !warning && <p className="progress-panel-note" data-testid="progress-note">{note}</p>}
+      {warning && <p className="progress-panel-note is-warning" data-testid="progress-warning">{warning}</p>}
+      {action && <button type="button" className="button button-primary button-small progress-panel-cancel" onClick={action.onClick} data-testid="progress-action">{action.label}</button>}
       {onCancel && !done && (
         <button type="button" className="button button-ghost button-small progress-panel-cancel" onClick={onCancel} data-testid="progress-cancel">Afbreken</button>
       )}

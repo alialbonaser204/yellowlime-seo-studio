@@ -14,6 +14,16 @@ export const CLAUDE_FIRST_EVENT_TIMEOUT_MS = 150_000;
 export const NO_TIME_LIMIT = 0;
 /** The SDK needs a number; with no limit we give it one hour. */
 const SDK_MAX_WAIT_MS = 60 * 60_000;
+/**
+ * Even without a time limit a call that has gone completely silent is broken
+ * (a dropped connection), not slow: while Claude writes, words keep arriving.
+ * After this long without any sign of life the call is stopped and tried again.
+ */
+export const CLAUDE_STALL_MS = 3 * 60_000;
+/** Before the first word: Claude may read a very long prompt first. */
+export const CLAUDE_FIRST_EVENT_STALL_MS = 5 * 60_000;
+/** A stalled or dropped call is retried this many times. */
+const STALL_RETRIES = 1;
 
 export type ClaudeTextRunner = (
   input: string,
@@ -45,26 +55,46 @@ export async function defaultClaudeTextRunner(
   timeoutMs: number,
   idleTimeoutMs: number = CLAUDE_IDLE_TIMEOUT_MS,
 ): Promise<string> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await claudeOnce(input, timeoutMs, idleTimeoutMs);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      // Only a silent or dropped connection is worth a new try.
+      if (attempt >= STALL_RETRIES || (code !== "claude_stalled" && code !== "claude_connection")) {
+        throw new Error(code === "claude_stalled" || code === "claude_connection" ? "claude_timeout" : code);
+      }
+      logger.warn({ attempt: attempt + 1, code }, "Claude call retried");
+    }
+  }
+}
+
+async function claudeOnce(input: string, timeoutMs: number, idleTimeoutMs: number): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) throw new Error("missing_key");
 
   const startedAt = Date.now();
   const controller = new AbortController();
   let timedOut = false;
+  let stalled = false;
   const abort = () => {
     timedOut = true;
+    controller.abort();
+  };
+  const stall = () => {
+    stalled = true;
     controller.abort();
   };
   const limited = timeoutMs > 0;
   const totalTimer = limited ? setTimeout(abort, timeoutMs) : undefined;
   let idleTimer = limited
     ? setTimeout(abort, Math.min(Math.max(idleTimeoutMs, CLAUDE_FIRST_EVENT_TIMEOUT_MS), timeoutMs))
-    : undefined;
+    : setTimeout(stall, CLAUDE_FIRST_EVENT_STALL_MS);
   let firstEventMs: number | null = null;
   const resetIdleTimer = () => {
     if (firstEventMs === null) firstEventMs = Date.now() - startedAt;
     clearTimeout(idleTimer);
-    if (limited) idleTimer = setTimeout(abort, Math.min(idleTimeoutMs, timeoutMs));
+    idleTimer = limited ? setTimeout(abort, Math.min(idleTimeoutMs, timeoutMs)) : setTimeout(stall, CLAUDE_STALL_MS);
   };
 
   try {
@@ -94,7 +124,11 @@ export async function defaultClaudeTextRunner(
     const code =
       error instanceof Anthropic.AuthenticationError
         ? "invalid_key"
-        : timedOut ||
+        : stalled
+          ? "claude_stalled"
+          : !limited && (error instanceof Anthropic.APIConnectionError || (error instanceof Anthropic.APIError && (error.status ?? 0) >= 500))
+            ? "claude_connection"
+            : timedOut ||
             error instanceof Anthropic.APIConnectionTimeoutError ||
             (error instanceof Error && error.name === "TimeoutError")
           ? "claude_timeout"

@@ -683,6 +683,8 @@ img.partner-symbol { width: 35px; height: 35px; border-radius: 9px; }
 .gsc-banner { padding: 12px 14px; margin-bottom: 16px; border-radius: 12px; background: #fde8dc; color: #8a2d0b; font-size: 14px; }
 .gsc-banner.is-ok { background: #e8f3dc; color: #24572a; }
 .progress-panel-cancel { margin-top: 14px; }
+.progress-panel-note { margin: 14px 0 0; font-size: 13px; color: hsl(var(--muted-foreground)); line-height: 1.5; }
+.progress-panel-note.is-warning { color: hsl(var(--destructive)); font-weight: 600; }
 
 /* ---------- SEO-briefing ---------- */
 .seo-view { display: flex; flex-direction: column; gap: 16px; }

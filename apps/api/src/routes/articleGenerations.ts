@@ -41,6 +41,39 @@ import { lessonsFor } from "../services/learning";
 
 const router: IRouter = Router();
 
+/** While an article is written, its row gets a sign of life this often. */
+const HEARTBEAT_MS = 30_000;
+/** Without a sign of life for this long, the writing has stopped. */
+const STALE_AFTER_MS = 4 * 60_000;
+
+/**
+ * Real progress of an article being written: the current step and how long
+ * ago the agent last gave a sign of life (times measured on the server).
+ */
+router.get("/article-generations/:id/progress", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Ongeldige generatie." }); return; }
+  const [row] = await db
+    .select({
+      status: articleGenerationsTable.articleStatus,
+      stage: articleGenerationsTable.progressStage,
+      createdAt: articleGenerationsTable.createdAt,
+      updatedAt: articleGenerationsTable.updatedAt,
+    })
+    .from(articleGenerationsTable)
+    .where(eq(articleGenerationsTable.id, id));
+  if (!row) { res.status(404).json({ error: "Niet gevonden." }); return; }
+  const now = Date.now();
+  const silentMs = now - new Date(row.updatedAt).getTime();
+  res.json({
+    status: row.status,
+    stage: row.stage,
+    runningSeconds: Math.max(0, Math.round((now - new Date(row.createdAt).getTime()) / 1000)),
+    silentSeconds: Math.max(0, Math.round(silentMs / 1000)),
+    stalled: row.status === "Artikel wordt geschreven" && silentMs > STALE_AFTER_MS,
+  });
+});
+
 type SafeLogger = {
   error: (object: unknown, message?: string) => void;
 };
@@ -204,10 +237,11 @@ router.post(
           .orderBy(desc(articleGenerationsTable.versionNumber))
           .limit(1);
         if (latest?.articleStatus === "Artikel wordt geschreven") {
-          // An attempt that is still "being written" after 60 minutes was
-          // interrupted (e.g. the page was closed). Mark it failed so a new
-          // attempt can start instead of being blocked forever.
-          const stale = Date.now() - new Date(latest.createdAt).getTime() > 60 * 60_000;
+          // An attempt that is still "being written" but has stopped sending
+          // its heartbeat was interrupted (e.g. the page was closed). Mark it
+          // failed so a new attempt can start instead of being blocked.
+          // No heartbeat for a few minutes: the work stopped (page closed, connection gone).
+          const stale = Date.now() - new Date(latest.updatedAt).getTime() > STALE_AFTER_MS;
           if (!stale) throw new Error("article_generation_pending");
           await tx
             .update(articleGenerationsTable)
@@ -236,6 +270,7 @@ router.post(
             approvedPartnerProfileSnapshot: approvedProfileSnapshot,
             semrushResearchSnapshot,
             articleStatus: "Artikel wordt geschreven",
+            progressStage: "starten",
             claudeModelName: ARTICLE_CLAUDE_MODEL,
             promptVersion: ARTICLE_PROMPT_VERSION,
             failureMessage: null,
@@ -300,12 +335,27 @@ function queueArticleGeneration(
   partnerIdForGsc: number | null = null,
 ): void {
   runInBackground(async () => {
+    // Progress for the Yellowlimer, and a heartbeat every 30 seconds: as long as
+    // updated_at keeps moving, the agent is still working on this article.
+    const setStage = (stage: string) =>
+      db.update(articleGenerationsTable)
+        .set({ progressStage: stage })
+        .where(and(eq(articleGenerationsTable.id, generationId), eq(articleGenerationsTable.articleStatus, "Artikel wordt geschreven")))
+        .catch(() => undefined);
+    const heartbeat = setInterval(() => {
+      void db.update(articleGenerationsTable)
+        .set({ updatedAt: new Date() })
+        .where(and(eq(articleGenerationsTable.id, generationId), eq(articleGenerationsTable.articleStatus, "Artikel wordt geschreven")))
+        .catch(() => undefined);
+    }, HEARTBEAT_MS);
     try {
       if (autoOutlineFrom !== null && !input.outline) {
         // The AI makes the outline (based on the top 5 in Google) and then
         // writes with it. If that fails, writing continues without an outline.
         try {
+          await setStage("serp");
           const serp = await analyseSerp(autoOutlineFrom).catch(() => null);
+          await setStage("opzet");
           const outline = await generateOutline({
             partnerName: input.partnerName,
             approvedPartnerProfile: input.approvedPartnerProfile,
@@ -324,10 +374,11 @@ function queueArticleGeneration(
         }
       }
       if (input.searchConsole === undefined && partnerIdForGsc) {
+        await setStage("search_console");
         const keyword = String(input.semrushResearch.selectedMainKeyword ?? input.subject);
         input = { ...input, searchConsole: await articleSearchConsoleContext(partnerIdForGsc, keyword) };
       }
-      const generated = await generateArticle(input);
+      const generated = await generateArticle(input, undefined, undefined, setStage);
       await db
         .update(articleGenerationsTable)
         .set({
@@ -343,6 +394,7 @@ function queueArticleGeneration(
           questionsAnswered: generated.questionsAnswered,
           articleStatus: "Wacht op controle",
           failureMessage: null,
+          progressStage: null,
         })
         .where(
           and(
@@ -377,6 +429,8 @@ function queueArticleGeneration(
         { code: "article_generation_failed", errorType: error instanceof Error ? error.name : typeof error },
         "Artikelgeneratie mislukt",
       );
+    } finally {
+      clearInterval(heartbeat);
     }
   }, (error) => {
     log.error(

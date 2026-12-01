@@ -120,6 +120,13 @@
       "when": 1795681965935,
       "tag": "0016_optimization_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796117423916,
+      "tag": "0017_generation_progress",
+      "breakpoints": true
     }
   ]
 }

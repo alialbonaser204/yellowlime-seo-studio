@@ -45,6 +45,7 @@ import { TopicCheckCard, WebsiteArticlesSection, useTopicCheck } from './compone
 import { GoogleAccountMenu, SearchConsoleSection } from './components/search-console';
 import { AI_FIELDS, AiEvidence, AiFieldButton, AiPagesUsed, PROFILE_STEPS, useProfileAi } from './components/profile-ai';
 import { ProgressPanel, useEstimatedProgress } from './components/progress-panel';
+import { useWritingProgress, WRITING_STEPS } from './components/writing-progress';
 import { TopicWizard } from './components/topic-wizard';
 import { InternalLinksCard } from './components/internal-links';
 import { ArticleQualityCard } from './components/article-quality';
@@ -1414,6 +1415,8 @@ function ArticlePage() {
     }
   });
 
+  // Id of the newest version when "Artikel schrijven" was clicked (undefined = not starting).
+  const startedFromId = useRef<number | null | undefined>(undefined);
   const { data: generations = [] } = useListArticleGenerations(briefingDbId!, {
     query: {
       enabled: !!briefingDbId,
@@ -1421,6 +1424,8 @@ function ArticlePage() {
       refetchInterval: (query) => {
         const d = query.state.data;
         if (d && d.length > 0 && d[0].articleStatus === 'Artikel wordt geschreven') return 2000;
+        // A new attempt was just started but is not in the list yet.
+        if (startedFromId.current !== undefined) return 2000;
         return false;
       }
     }
@@ -1430,7 +1435,12 @@ function ArticlePage() {
   const outlineMutation = useSuggestArticleOutline();
   const [outline, setOutline] = useState<ArticleOutline | null>(null);
   // Estimated progress for the two long AI steps (no exact progress is available for them).
-  const writingPct = useEstimatedProgress(generations[0]?.articleStatus === 'Artikel wordt geschreven' || generateMutation.isPending, 150_000);
+  // The request stays open until the concept page is made too, so only the
+  // new version's own status says whether the article is still being written.
+  const startingNew = generateMutation.isPending && startedFromId.current !== undefined && (generations[0]?.id ?? null) === startedFromId.current;
+  if (startedFromId.current !== undefined && !startingNew && (generations[0]?.id ?? null) !== startedFromId.current) startedFromId.current = undefined;
+  const writingNow = generations[0]?.articleStatus === 'Artikel wordt geschreven' || startingNew;
+  const writing = useWritingProgress(writingNow ? generations[0]?.articleStatus === 'Artikel wordt geschreven' ? generations[0].id : null : undefined);
   const outlinePct = useEstimatedProgress(outlineMutation.isPending, 35_000);
   
   const latestGen = generations[0];
@@ -1491,7 +1501,7 @@ function ArticlePage() {
   
   const researchRunning = seoResearch?.apiStatus === 'pending';
   const canGenerate = isProfileApproved && hasReviewer && hasContent && !researchRunning;
-  const isPending = latestGen?.articleStatus === 'Artikel wordt geschreven' || generateMutation.isPending;
+  const isPending = writingNow;
 
   // Notify when an article that was being written is finished (or failed).
   const notifiedStatus = useRef<string | undefined>(undefined);
@@ -1523,11 +1533,12 @@ function ArticlePage() {
     });
   };
 
-  const handleGenerate = (approved: ArticleOutline | null = null) => {
-    if (!canGenerate || isPending) return;
+  const handleGenerate = (approved: ArticleOutline | null = null, restart = false) => {
+    if (!canGenerate || (isPending && !restart)) return;
     prepareTaskNotifications();
     const listKey = getListArticleGenerationsQueryKey(briefingDbId);
     const previousId = generations[0]?.id ?? null;
+    startedFromId.current = previousId;
     // The server answers this request only when the whole article is written
     // (a few minutes). The new attempt is saved within a second, so start
     // following its progress right away instead of waiting for that answer.
@@ -1538,6 +1549,7 @@ function ArticlePage() {
         void queryClient.invalidateQueries({ queryKey: listKey });
       },
       onError: async (error) => {
+        if (startedFromId.current === previousId) startedFromId.current = undefined;
         await queryClient.invalidateQueries({ queryKey: listKey });
         const latest = queryClient.getQueryData<Array<{ id: number; articleStatus?: string }>>(listKey)?.[0];
         // A new attempt exists and is still being written (or done): only the
@@ -1660,16 +1672,12 @@ function ArticlePage() {
             <div data-testid="article-generation-loading">
               <ProgressPanel
                 title="Artikel wordt geschreven"
-                subtitle="Duurt een paar minuten · laat deze pagina open"
-                steps={[
-                  { label: 'Top 5 in Google bekijken', at: 0 },
-                  { label: 'Opzet bepalen', at: 15 },
-                  { label: 'Inleiding en "In het kort" schrijven', at: 35 },
-                  { label: 'Secties schrijven', at: 50 },
-                  { label: 'Veelgestelde vragen en conclusie', at: 75 },
-                  { label: 'Metatitel en controle', at: 90 },
-                ]}
-                pct={writingPct}
+                subtitle={writing.minutes >= 1 ? `Bezig sinds ${writing.minutes} min · laat deze pagina open` : 'Dit kan even duren · laat deze pagina open'}
+                steps={WRITING_STEPS}
+                pct={writing.pct}
+                note={writing.note}
+                warning={writing.stalled ? 'De agent geeft al een paar minuten geen teken van leven meer. Waarschijnlijk is de verbinding weggevallen (bijvoorbeeld doordat de pagina even dicht was). Begin opnieuw; het onderzoek blijft bewaard.' : undefined}
+                action={writing.stalled ? { label: 'Opnieuw beginnen', onClick: () => handleGenerate(null, true) } : undefined}
               />
             </div>
           )}
