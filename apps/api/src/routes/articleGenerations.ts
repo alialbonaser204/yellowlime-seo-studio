@@ -306,6 +306,10 @@ router.post(
       .from(websiteArticlesTable)
       .where(eq(websiteArticlesTable.partnerId, partner!.id))
       .catch(() => [] as { headings: string[] }[])).flatMap((r) => r.headings ?? []);
+    // Everything that is awaited must happen BEFORE the answer is sent: on
+    // Workers the request ends once the answer is sent and no background work
+    // has been registered yet, and then the writing never starts.
+    const lessons = await lessonsFor(partner!.id).catch(() => null);
     res.status(202).json(GenerateArticleGenerationResponse.parse(pending));
     queueArticleGeneration(
       pending.id,
@@ -318,7 +322,7 @@ router.post(
         yellowlimerName: reviewer!.name,
         styleSample: styleSampleFrom(profile?.websiteText),
         partnerHabits: detectPartnerHabits([profile?.websiteText ?? ""], partnerHeadings),
-        lessons: await lessonsFor(partner!.id).catch(() => null),
+        lessons,
         outline,
       },
       req.log,
