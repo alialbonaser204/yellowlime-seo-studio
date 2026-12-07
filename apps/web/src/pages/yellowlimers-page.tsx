@@ -10,7 +10,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useImageUpload } from '../hooks/use-image-upload';
 import type { Yellowlimer, YellowlimerInputAvatarType, YellowlimerUpdateAvatarType } from '@yellowlime/api-client-react';
-import { useStudio } from '../App';
+import { useStudio } from '../lib/studio';
 import { AVATAR_ICONS, AvatarIcon, avatarIconLabel } from '../components/avatar-icon';
 
 export const ICONS = AVATAR_ICONS;
