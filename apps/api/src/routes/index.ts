@@ -16,6 +16,7 @@ import authRouter, { requireLogin } from "./auth";
 import semrushAnalysisRouter from "./semrushAnalysis";
 import articlePreviewRouter from "./articlePreview";
 import reviewQueueRouter from "./reviewQueue";
+import optimizationsRouter from "./optimizations";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(websiteArticlesRouter);
 router.use(googleRouter);
 router.use(topicIdeasRouter);
 router.use(internalLinksRouter);
+router.use(optimizationsRouter);
 
 export default router;

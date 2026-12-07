@@ -22,6 +22,7 @@ import { BriefPage } from './pages/brief-page';
 import { ArticlePage } from './pages/article-page';
 import { ReviewPage } from './pages/review-page';
 import { HistoryPage } from './pages/history-page';
+import { NewArticleChooser, OptimizationResultPage } from './pages/optimize-page';
 
 const appQueryClient = new QueryClient();
 
@@ -55,7 +56,8 @@ function RoutedApp() {
     <Route path="/semrush" component={SemrushPage} />
     <Route path="/search-console" component={SearchConsolePage} />
     <Route path="/yellowlimers" component={YellowlimersPage} />
-    <Route path="/assignments/new" component={NewAssignmentPage} />
+    <Route path="/assignments/new">{() => <NewArticleChooser newArticle={<NewAssignmentPage />} />}</Route>
+    <Route path="/optimaliseren/:id" component={OptimizationResultPage} />
     <Route path="/assignments/:id/brief" component={BriefPage} />
     <Route path="/assignments/:id/article" component={ArticlePage} />
     <Route path="/assignments/:id/review" component={ReviewPage} />
