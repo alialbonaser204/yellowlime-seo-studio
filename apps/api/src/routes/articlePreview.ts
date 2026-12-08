@@ -9,9 +9,9 @@
  * 3. Placeholder stock photos are fetched for the chosen places.
  * Without the browser, the CSS of the site is read as text instead.
  */
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
-import { articleGenerationsTable, db, partnersTable } from "@yellowlime/db";
+import { articleCorrectionsTable, articleGenerationsTable, db, partnersTable } from "@yellowlime/db";
 import { loadBrandStyle, type BrandStyle } from "../services/brandStyle";
 import { searchStockPhotos } from "../services/stockPhotos";
 import { claudeWithImages } from "../services/claudeRunner";
@@ -213,10 +213,26 @@ router.get("/article-generations/:id/preview", async (req, res): Promise<void> =
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Ongeldig artikel." }); return; }
   const [gen] = await db.select({ concept: articleGenerationsTable.concept, fullArticle: articleGenerationsTable.fullArticle }).from(articleGenerationsTable).where(eq(articleGenerationsTable.id, id));
   if (!gen || !gen.fullArticle) { res.status(404).json({ error: "Dit artikel is nog niet geschreven." }); return; }
-  if (gen.concept && req.query.refresh !== "1") { res.json(gen.concept); return; }
-  const body = await buildConcept(id);
+  const body = gen.concept && req.query.refresh !== "1" ? gen.concept : await buildConcept(id);
   if (!body) { res.status(404).json({ error: "Dit artikel is nog niet geschreven." }); return; }
-  res.json(body);
+  res.json({ ...body, ...(await checkedVersion(id)) });
 });
+
+/** After the human check the concept page shows the checked text, not the AI text. */
+async function checkedVersion(id: number): Promise<{ fullArticle: string; metaTitle: string; metaDescription: string } | Record<string, never>> {
+  const [c] = await db
+    .select({ afterVersion: articleCorrectionsTable.afterVersion })
+    .from(articleCorrectionsTable)
+    .where(eq(articleCorrectionsTable.generationId, id))
+    .orderBy(desc(articleCorrectionsTable.createdAt))
+    .limit(1);
+  const after = c?.afterVersion as { fullArticle?: unknown; metaTitle?: unknown; metaDescription?: unknown } | undefined;
+  if (!after || typeof after.fullArticle !== "string" || !after.fullArticle.trim()) return {};
+  return {
+    fullArticle: after.fullArticle,
+    metaTitle: typeof after.metaTitle === "string" ? after.metaTitle : "",
+    metaDescription: typeof after.metaDescription === "string" ? after.metaDescription : "",
+  };
+}
 
 export default router;

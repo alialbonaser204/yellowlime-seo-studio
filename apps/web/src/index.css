@@ -1017,3 +1017,12 @@ html { transition: background-color .25s ease; }
 .opt-logic { margin-bottom: 16px; padding: 14px 18px; }
 .opt-logic summary { cursor: pointer; font-weight: 600; }
 .opt-logic ul { margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+
+/* Klaar voor publicatie */
+.ready-filters { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.ready-search { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 0 12px; color: hsl(var(--muted-foreground)); }
+.ready-search input { border: 0; background: transparent; font: inherit; font-size: 14px; padding: 9px 0; width: 100%; color: hsl(var(--foreground)); outline: none; }
+.ready-filters select { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; }
+.ready-row:hover { background: transparent; }
+.ready-actions { display: flex; gap: 8px; }
+@media (max-width: 760px) { .ready-row { grid-template-columns: 1fr; } }

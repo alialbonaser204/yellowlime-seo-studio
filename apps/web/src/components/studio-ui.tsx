@@ -3,7 +3,7 @@ import brandMark from '../assets/yellowlime-mark.png';
 import brandWordmark from '../assets/yellowlime-wordmark.png';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { AlertCircle, ArrowLeft, BarChart3, Check, ClipboardCheck, History, Home, LayoutDashboard, Menu, Plus, Search, Users, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BarChart3, Check, CheckCircle2, ClipboardCheck, History, Home, LayoutDashboard, Menu, Plus, Search, Users, X } from 'lucide-react';
 import { GoogleAccountMenu } from './search-console';
 import { LogOut, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme';
@@ -28,7 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const reviewCount = useReviewCount();
   const theme = useTheme();
   const nav = [{ href: '/', label: 'Home', icon: Home }, { href: '/overzicht', label: 'Overzicht', icon: LayoutDashboard }, { href: '/partners', label: 'Partners', icon: Users }, { href: '/semrush', label: 'Semrush', icon: BarChart3 }, { href: '/search-console', label: 'Search Console', icon: Search }, { href: '/yellowlimers', label: 'Beheer Yellowlimers', icon: Users }, { href: '/history', label: 'Geschiedenis', icon: History }];
-  const title = location === '/' ? 'Home' : location === '/overzicht' ? 'Overzicht' : location.startsWith('/partners') ? 'Partners' : location.startsWith('/semrush') ? 'Semrush' : location.startsWith('/search-console') ? 'Search Console' : location.startsWith('/yellowlimers') ? 'Beheer Yellowlimers' : location.startsWith('/history') ? 'Geschiedenis' : location.includes('/brief') ? 'SEO-briefing' : location.includes('/article') ? 'Gegenereerd artikel' : location.includes('/review') ? 'Menselijke beoordeling' : location.startsWith('/optimaliseren') ? 'Optimaliseren' : location.startsWith('/controle') ? 'Controle' : location.startsWith('/artikel-voorbeeld') ? 'Conceptpagina' : 'Nieuw artikel';
+  const title = location === '/' ? 'Home' : location === '/overzicht' ? 'Overzicht' : location.startsWith('/partners') ? 'Partners' : location.startsWith('/semrush') ? 'Semrush' : location.startsWith('/search-console') ? 'Search Console' : location.startsWith('/yellowlimers') ? 'Beheer Yellowlimers' : location.startsWith('/history') ? 'Geschiedenis' : location.includes('/brief') ? 'SEO-briefing' : location.includes('/article') ? 'Gegenereerd artikel' : location.includes('/review') ? 'Menselijke beoordeling' : location.startsWith('/optimaliseren') ? 'Optimaliseren' : location.startsWith('/controle') ? 'Controle' : location.startsWith('/klaar') ? 'Klaar voor publicatie' : location.startsWith('/artikel-voorbeeld') ? 'Conceptpagina' : 'Nieuw artikel';
   return <div className={`app-shell ${open ? 'menu-open' : ''}`}>
     <button type="button" className="menu-tab" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="app-menu" data-testid="button-menu-tab"><i aria-hidden="true" /><span>Menu</span>{reviewCount > 0 && <b className="notify-dot menu-tab-dot" aria-label={`${reviewCount} wachten op controle`} />}</button>
     {open && <div className="menu-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />}
@@ -42,6 +42,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="side-review-text"><span>Controle</span><small>{reviewCount === 0 ? 'niets te controleren' : `${reviewCount} ${reviewCount === 1 ? 'artikel wacht' : 'artikelen wachten'} op controle`}</small></span>
           {reviewCount > 0 && <i className="notify-dot" aria-label={`${reviewCount} wachten op controle`} />}
         </Link>
+        <Link href="/klaar" className={`side-link ${location.startsWith('/klaar') ? 'active' : ''}`} data-testid="link-ready" onClick={() => setOpen(false)}><CheckCircle2 /><span>Klaar voor publicatie</span></Link>
       </div>
       <nav className="side-nav" style={{ marginTop: 10 }}>{nav.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`side-link ${location === href ? 'active' : ''}`} data-testid={`link-nav-${label.toLowerCase()}`} onClick={() => setOpen(false)}><Icon /><span>{label}</span></Link>)}</nav>
       <div className="side-user"><span><strong>{user.name}</strong><small>{user.email}</small></span><GoogleAccountMenu /><div className="theme-switch" role="radiogroup" aria-label="Weergave">{(['licht', 'donker'] as const).map((c) => <button key={c} type="button" role="radio" aria-checked={theme.choice === c} className={theme.choice === c ? 'on' : ''} onClick={() => theme.set(c)}>{c === 'licht' ? <Sun size={13} /> : <Moon size={13} />}{c === 'licht' ? 'Licht' : 'Donker'}</button>)}</div><button type="button" className="side-link" onClick={() => { setOpen(false); void logout(); }} data-testid="button-logout"><LogOut /><span>Uitloggen</span></button></div>

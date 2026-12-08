@@ -9,6 +9,7 @@ import { YellowlimersPage } from './pages/yellowlimers-page';
 import { AuthGate } from './components/auth-gate';
 import { ArticlePreviewPage } from './pages/article-preview-page';
 import { ReviewArticlePage, ReviewQueuePage } from './pages/review-queue-page';
+import { ReadyPage } from './pages/ready-page';
 import { SemrushPage } from './pages/semrush-page';
 import { SearchConsolePage } from './pages/search-console-page';
 import { StudioData, id, initialData, StudioContextValue, StudioContext } from './lib/studio';
@@ -64,6 +65,7 @@ function RoutedApp() {
     <Route path="/artikel-voorbeeld/:genId" component={ArticlePreviewPage} />
     <Route path="/controle" component={ReviewQueuePage} />
     <Route path="/controle/:id" component={ReviewArticlePage} />
+    <Route path="/klaar" component={ReadyPage} />
     <Route path="/history" component={HistoryPage} />
     <Route component={NotFound} />
   </Switch></ErrorBoundary></Shell>;

@@ -3,7 +3,7 @@
  * who started it, who checks it, and whether it is still waiting.
  */
 import { alias } from "drizzle-orm/pg-core";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { articleCorrectionsTable, articleGenerationsTable, briefingsTable, db, learningLessonsTable, partnersTable, usersTable, yellowlimersTable } from "@yellowlime/db";
 import { proposeLessons, type ProposedLesson } from "../services/learning";
@@ -53,6 +53,52 @@ router.get("/review-queue", async (_req, res): Promise<void> => {
     ...r,
     status: r.reviewDecision ?? (r.isLatest ? "wacht" : "vervangen"),
   })));
+});
+
+/** Newest approved version per briefing: the article that is finished and checked. */
+const latestApprovedPerBriefing = sql`${articleGenerationsTable.versionNumber} = (select max(g3.version_number) from article_generations g3 where g3.briefing_id = ${articleGenerationsTable.briefingId} and g3.article_status = 'Wacht op controle' and g3.review_decision = 'goedgekeurd')`;
+
+const wordCount = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
+/** "Klaar voor publicatie": articles that are written, checked and approved by a Yellowlimer. */
+router.get("/ready-articles", async (_req, res): Promise<void> => {
+  const creator = alias(usersTable, "creator");
+  const checker = alias(usersTable, "checker");
+  const rows = await db
+    .select({
+      id: articleGenerationsTable.id,
+      title: articleGenerationsTable.title,
+      subject: briefingsTable.subject,
+      primaryKeyword: articleGenerationsTable.primaryKeyword,
+      versionNumber: articleGenerationsTable.versionNumber,
+      partnerId: partnersTable.id,
+      partnerName: partnersTable.companyName,
+      createdByName: creator.name,
+      approvedByName: checker.name,
+      approvedAt: articleGenerationsTable.reviewedAt,
+      fullArticle: articleGenerationsTable.fullArticle,
+    })
+    .from(articleGenerationsTable)
+    .innerJoin(partnersTable, eq(partnersTable.id, articleGenerationsTable.partnerId))
+    .innerJoin(briefingsTable, eq(briefingsTable.id, articleGenerationsTable.briefingId))
+    .leftJoin(creator, eq(creator.id, articleGenerationsTable.createdBy))
+    .leftJoin(checker, eq(checker.id, articleGenerationsTable.reviewedBy))
+    .where(and(eq(articleGenerationsTable.articleStatus, "Wacht op controle"), eq(articleGenerationsTable.reviewDecision, "goedgekeurd"), latestApprovedPerBriefing))
+    .orderBy(desc(articleGenerationsTable.reviewedAt))
+    .limit(300);
+  const corrections = rows.length
+    ? await db
+        .select({ generationId: articleCorrectionsTable.generationId, afterVersion: articleCorrectionsTable.afterVersion, createdAt: articleCorrectionsTable.createdAt })
+        .from(articleCorrectionsTable)
+        .where(inArray(articleCorrectionsTable.generationId, rows.map((r) => r.id)))
+        .orderBy(desc(articleCorrectionsTable.createdAt))
+    : [];
+  const finalText = new Map<number, string>();
+  for (const c of corrections) {
+    const text = (c.afterVersion as { fullArticle?: unknown } | null)?.fullArticle;
+    if (!finalText.has(c.generationId) && typeof text === "string") finalText.set(c.generationId, text);
+  }
+  res.json(rows.map(({ fullArticle, ...r }) => ({ ...r, words: wordCount(finalText.get(r.id) ?? fullArticle ?? "") })));
 });
 
 router.get("/review-queue/:id", async (req, res): Promise<void> => {
